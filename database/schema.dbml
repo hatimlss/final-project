@@ -1,0 +1,217 @@
+Project PFE_Medical_Center {
+  database_type: 'MySQL'
+  Note: 'Database schema for PFE Medical Center application, generated from Laravel migration files.'
+}
+
+// --- Enums ---
+
+enum user_role {
+  admin
+  doctor
+  reception
+}
+
+enum patient_sexe {
+  M
+  F
+  autre
+}
+
+enum blood_group {
+  "A+"
+  "A-"
+  "B+"
+  "B-"
+  "AB+"
+  "AB-"
+  "O+"
+  "O-"
+}
+
+// --- Tables ---
+
+Table users {
+  id bigint [pk, increment]
+  name varchar(100) [not null]
+  email varchar(150) [unique, not null]
+  password varchar [not null]
+  role user_role [default: 'reception', not null]
+  avatar varchar [null]
+  phone varchar(20) [null]
+  is_active boolean [default: true, not null]
+  remember_token varchar(100) [null]
+  created_at timestamp [null]
+  updated_at timestamp [null]
+}
+
+Table doctors {
+  id bigint [pk, increment]
+  user_id bigint [not null]
+  specialite varchar(100) [not null]
+  numero_ordre varchar(50) [null]
+  diplome varchar(150) [null]
+  experience_ans tinyint [default: 0, not null]
+  consultation_fee decimal(10,2) [default: 0.00, not null]
+  bio text [null]
+  horaires json [null, note: 'e.g. {"lundi":["09:00","17:00"]}']
+  created_at timestamp [null]
+  updated_at timestamp [null]
+}
+
+Table receptions {
+  id bigint [pk, increment]
+  user_id bigint [not null]
+  poste varchar(100) [default: "Agent d'accueil", not null]
+  created_at timestamp [null]
+  updated_at timestamp [null]
+}
+
+Table patients {
+  id bigint [pk, increment]
+  nom varchar(80) [not null]
+  prenom varchar(80) [not null]
+  cin varchar(20) [unique, not null]
+  date_naissance date [null]
+  sexe patient_sexe [default: 'M', not null]
+  telephone varchar(20) [null]
+  email varchar(150) [null]
+  adresse text [null]
+  ville varchar(80) [null]
+  groupe_sanguin blood_group [null]
+  description_maladie text [null]
+  antecedents text [null]
+  allergies text [null]
+  assurance_nom varchar(100) [null]
+  assurance_numero varchar(100) [null]
+  medecin_traitant_id bigint [null]
+  is_active boolean [default: true, not null]
+  created_at timestamp [null]
+  updated_at timestamp [null]
+}
+
+Table appointments {
+  id bigint [pk, increment]
+  patient_id bigint [not null]
+  doctor_id bigint [not null]
+  reception_id bigint [not null]
+  date_rdv date [not null]
+  heure_debut time [not null]
+  heure_fin time [not null]
+  motif varchar [not null]
+  status varchar [not null, note: 'confirme, en_attente, termine, etc.']
+  type varchar [not null, note: 'consultation, urgence, etc.']
+  created_at timestamp [null]
+  updated_at timestamp [null]
+}
+
+Table consultations {
+  id bigint [pk, increment]
+  appointment_id bigint [not null]
+  patient_id bigint [not null]
+  doctor_id bigint [not null]
+  diagnostic text [not null]
+  symptomes text [null]
+  tension varchar [null, note: 'e.g. 13/8']
+  poids float [null]
+  taille float [null]
+  temperature float [null]
+  observations text [null]
+  prochain_rdv date [null]
+  created_at timestamp [null]
+  updated_at timestamp [null]
+}
+
+Table ordonnances {
+  id bigint [pk, increment]
+  consultation_id bigint [not null]
+  patient_id bigint [not null]
+  doctor_id bigint [not null]
+  date_emission date [not null]
+  validite_jours integer [default: 30, not null]
+  instructions_generales text [null]
+  created_at timestamp [null]
+  updated_at timestamp [null]
+}
+
+Table medicaments {
+  id bigint [pk, increment]
+  ordonnance_id bigint [not null]
+  nom varchar [not null]
+  dosage varchar [null]
+  frequence varchar [null]
+  duree varchar [null]
+  instructions text [null]
+  created_at timestamp [null]
+  updated_at timestamp [null]
+}
+
+Table paiements {
+  id bigint [pk, increment]
+  patient_id bigint [not null]
+  appointment_id bigint [not null]
+  created_by bigint [not null]
+  montant decimal(10,2) [not null]
+  mode_paiement varchar [not null]
+  status varchar [not null]
+  date_paiement date [null]
+  created_at timestamp [null]
+  updated_at timestamp [null]
+}
+
+Table sessions {
+  id varchar [pk]
+  user_id bigint [null]
+  ip_address varchar(45) [null]
+  user_agent text [null]
+  payload longtext [not null]
+  last_activity integer [not null]
+
+  Indexes {
+    user_id [name: 'sessions_user_id_index']
+    last_activity [name: 'sessions_last_activity_index']
+  }
+}
+
+Table personal_access_tokens {
+  id bigint [pk, increment]
+  tokenable_type varchar [not null]
+  tokenable_id bigint [not null]
+  name text [not null]
+  token varchar(64) [unique, not null]
+  abilities text [null]
+  last_used_at timestamp [null]
+  expires_at timestamp [null]
+  created_at timestamp [null]
+  updated_at timestamp [null]
+
+  Indexes {
+    (tokenable_type, tokenable_id) [name: 'personal_access_tokens_tokenable_type_tokenable_id_index']
+    expires_at [name: 'personal_access_tokens_expires_at_index']
+  }
+}
+
+// --- Relationships ---
+
+Ref: doctors.user_id > users.id [delete: cascade]
+Ref: receptions.user_id > users.id [delete: cascade]
+Ref: patients.medecin_traitant_id > doctors.id [delete: set null]
+
+Ref: appointments.patient_id > patients.id [delete: cascade]
+Ref: appointments.doctor_id > doctors.id [delete: cascade]
+Ref: appointments.reception_id > receptions.id [delete: cascade]
+
+Ref: consultations.appointment_id > appointments.id [delete: cascade]
+Ref: consultations.patient_id > patients.id [delete: cascade]
+Ref: consultations.doctor_id > doctors.id [delete: cascade]
+
+Ref: ordonnances.consultation_id > consultations.id [delete: cascade]
+Ref: ordonnances.patient_id > patients.id [delete: cascade]
+Ref: ordonnances.doctor_id > doctors.id [delete: cascade]
+
+Ref: medicaments.ordonnance_id > ordonnances.id [delete: cascade]
+
+Ref: paiements.patient_id > patients.id [delete: cascade]
+Ref: paiements.appointment_id > appointments.id [delete: cascade]
+Ref: paiements.created_by > users.id [delete: cascade]
+
+Ref: sessions.user_id > users.id
